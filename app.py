@@ -27,7 +27,7 @@ async def guard(req: Request, nxt):
         if len(HITS[ip]) >= 120: return JSONResponse({"error": "Too many requests"}, 429)
         HITS[ip].append(now)
     r = await nxt(req)
-    r.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self' data:"
+    r.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net https://*.supabase.co wss://*.supabase.co; img-src 'self' data:"
     r.headers["X-Content-Type-Options"] = "nosniff"; r.headers["X-Frame-Options"] = "DENY"; r.headers["Referrer-Policy"] = "same-origin"
     return r
 
@@ -90,7 +90,11 @@ def num(v):
 
 # ---------- routes ----------
 @app.get("/api/config")
-def config(): return {"url": URL, "anonKey": ANON}
+def config():
+    if not URL or not ANON:
+        raise HTTPException(500, "Supabase environment variables are missing")
+    return {"url": URL, "anonKey": ANON}
+
 @app.get("/api/health")
 def health(): return {"ok": True, "ml_loaded": bool(MODEL)}
 @app.get("/api/me")
