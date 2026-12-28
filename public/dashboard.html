@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JobShield AI – Dashboard</title><link rel="stylesheet" href="/css/theme.css"></head>
+<body><div class="shell"><aside class="side"><div class="logo" id="logo"></div>
+<nav class="nav"><a href="#" data-v="dash" class="on">⌂ Dashboard</a><a href="#" data-v="check">🔎 Check Job</a><a href="#" data-v="history">◷ Job History</a><a href="#" data-v="warn">⚑ Warning Signs</a><a href="#" data-v="link">↗ Link Scanner</a><a href="#" data-v="community">♧ Community</a><a href="#" data-v="about">ⓘ About</a><a href="/admin-dashboard.html" id="adminlink" hidden>★ Admin</a></nav>
+<div class="user"><div class="muted">Welcome back</div><b id="uname"></b><br><button class="btn ghost sm" id="out" style="margin-top:8px">Log out</button></div></aside>
+<main class="main"><div id="banner"></div>
+<section class="view" id="dash"><div class="card"><div class="eyebrow">● Your job search workspace</div><h1 style="font-size:clamp(1.8rem,5vw,2.8rem)">Welcome back, <span class="grad" id="first"></span></h1><p class="muted">Review offers, track your checks, and make your next move with more confidence.</p>
+<button class="btn" data-v="check">Check a job →</button> <button class="btn ghost" data-v="link">Scan a link</button></div>
+<div class="grid" style="margin:16px 0" id="stats"></div>
+<div class="two"><div class="card"><h3>Quick job check</h3><p class="muted">Paste a job post to get an ML verdict and clear reasons.</p><button class="btn" data-v="check">Start analysis →</button></div>
+<div class="card"><h3>Be alert before you apply</h3><p class="muted">Upfront fees, requests for passwords or OTPs, and pressure to act quickly deserve extra scrutiny.</p><button class="btn ghost" data-v="warn">Review warning signs</button></div></div>
+<div class="card" style="margin-top:16px"><div class="eyebrow">Recent activity</div><h3>Your latest checks</h3><div class="tbl"><table id="recent"></table></div></div></section>
+<section class="view" id="check" hidden><h2>Job Verification</h2><p class="muted">Look for signals and review the recommendations.</p>
+<div class="two"><div class="card"><h3>Smart job-post analysis</h3><label>Job role</label><input id="role" placeholder="e.g. Python Developer"><label>Company name</label><input id="company" placeholder="Company or recruiter">
+<label>Job description</label><textarea id="desc" rows="7" placeholder="Paste the job description or advertisement here"></textarea>
+<div class="row"><div><label>Salary (yearly)</label><input id="salary" placeholder="e.g. 80000"></div><div><label>Experience (years)</label><input id="exp" placeholder="e.g. 3"></div></div>
+<label>Application URL</label><input id="jurl" placeholder="https://"><label>Contact email</label><input id="jemail" placeholder="recruiter@company.com"><button class="btn" id="analyse">Analyse Job</button></div>
+<div class="card" id="jres"><h3>Analysis result</h3><p class="muted">Your results will appear here. Submit a job description to see the analysis.</p></div></div></section>
+<section class="view" id="history" hidden><h2>Job History</h2><div class="card"><input id="hq" placeholder="Search your checks"><div class="tbl"><table id="htable"></table></div></div></section>
+<section class="view" id="warn" hidden><h2>Warning Signs</h2><div class="grid" id="wgrid"></div></section>
+<section class="view" id="link" hidden><div class="eyebrow">Link safety check</div><h2>URL Scanner</h2><div class="two"><div class="card"><h3>Scan a job URL</h3><label>Application URL</label><input id="lurl" placeholder="https://example.com/job/apply"><button class="btn" id="scan">Scan URL →</button>
+<p class="muted">Only scan links you have permission to review. A low-risk result does not guarantee a website is safe.</p></div><div class="card" id="lres"><h3>Scan result</h3><p class="muted">Results appear here.</p></div></div></section>
+<section class="view" id="community" hidden><div class="eyebrow">Community safety</div><h2>Community reports</h2><p class="muted">Reports are visible to signed-in users and remain unverified until reviewed.</p>
+<div class="two"><div class="card"><h3>Help flag suspicious activity</h3><label>Company or job link</label><input id="rt" placeholder="Company name or job URL"><label>What happened?</label><textarea id="rd" rows="5" placeholder="Describe the suspicious request or offer"></textarea>
+<button class="btn" id="rsend">Confirm report →</button><p class="muted">Reports are shown as unverified allegations while pending moderation.</p></div><div class="card"><h3>Reports</h3><div id="rlist"></div></div></div></section>
+<section class="view" id="about" hidden><h2>Make informed decisions</h2><div class="two"><div class="card"><h3>What JobShield AI does</h3><p class="muted">It reviews job descriptions, company details and URLs for indicators that may deserve a closer look, and keeps a private history of your checks.</p></div>
+<div class="card"><h3>What it cannot guarantee</h3><p class="muted">Automated checks can miss context or produce incorrect signals. They are not a background check or official verification. Confirm important details through trusted, official channels.</p></div></div>
+<div class="card" style="margin-top:16px"><h3>Our team</h3><div class="grid" id="team"></div></div></section>
+</main></div><script type="module" src="/js/dashboard.js"></script></body></html>
