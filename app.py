@@ -128,7 +128,8 @@ def telegram_event(b: dict, u=Depends(get_user)):
 def telegram_registration(b: dict):
     uid = str(b.get("user_id") or "")
     if not re.fullmatch(r"[0-9a-f-]{36}", uid) or not URL or not SVC: return {"ok": False}
-    if not TELEGRAM_BOT_TOKEN or not (TELEGRAM_CHAT_ID or TELEGRAM_GROUP_ID): return {"ok": False}    try:
+    if not TELEGRAM_BOT_TOKEN or not (TELEGRAM_CHAT_ID or TELEGRAM_GROUP_ID): return {"ok": False}
+    try:
         r = httpx.get(f"{URL}/auth/v1/admin/users/{uid}", headers={"apikey": SVC, "Authorization": f"Bearer {SVC}"}, timeout=10)
         if r.status_code != 200: return {"ok": False}
         user = r.json(); created_at = datetime.fromisoformat(user["created_at"].replace("Z", "+00:00"))
