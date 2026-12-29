@@ -231,5 +231,7 @@ def moderate(rid: str, b: dict, a=Depends(get_admin)):
 @app.get("/api/admin/logs")
 def logs(a=Depends(get_admin)): return db("GET", "admin_logs", {"select": "action,target,created_at", "order": "created_at.desc", "limit": "100"})
 
-app.mount("/", StaticFiles(directory=Path(__file__).parent / "public", html=True), name="site")
-if __name__ == "__main__": uvicorn.run("app:app", host="0.0.0.0", port=int(os.getenv("PORT", 3000)))
+PUB = Path(__file__).parent / "public"
+if PUB.exists():  # on Vercel the CDN serves public/ itself
+    app.mount("/", StaticFiles(directory=PUB, html=True), name="site")
+    if __name__ == "__main__": uvicorn.run("app:app", host="0.0.0.0", port=int(os.getenv("PORT", 3000)))
