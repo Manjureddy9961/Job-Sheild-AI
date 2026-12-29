@@ -1,5 +1,6 @@
 """JobShield AI backend (FastAPI). Run: python app.py"""
 import os, re, time, socket, ipaddress
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlparse, urljoin
@@ -11,8 +12,9 @@ from fastapi.staticfiles import StaticFiles
 from scipy.sparse import hstack
 from ml.features import extra, clean, SIGNALS
 
-load_dotenv()
+load_dotenv(Path(__file__).parent / ".env")
 URL = os.getenv("SUPABASE_URL", "").rstrip("/"); ANON = os.getenv("SUPABASE_ANON_KEY", ""); SVC = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", ""); TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", ""); TELEGRAM_GROUP_ID = os.getenv("TELEGRAM_GROUP_ID", "")
 app = FastAPI(docs_url=None, redoc_url=None)
 try: MODEL = joblib.load(Path(__file__).parent / "ml" / "model.joblib")
 except Exception: MODEL = None
@@ -50,6 +52,22 @@ def get_admin(u=Depends(get_user)):
     if u["role"] != "admin": raise HTTPException(403, "Admin only")
     return u
 def log(admin_id, action, target, meta=None): db("POST", "admin_logs", body={"admin_id": admin_id, "action": action, "target": str(target), "meta": meta or {}})
+
+def telegram_notify(title, **details):
+    targets = list(dict.fromkeys(t for t in (TELEGRAM_CHAT_ID, TELEGRAM_GROUP_ID) if t))
+    if not TELEGRAM_BOT_TOKEN or not targets: return False
+    lines = [title]
+    for key, value in details.items():
+        value = re.sub(r"[\r\n]+", " ", str(value or "")).strip()[:300]
+        if value: lines.append(f"{key}: {value}")
+    sent = False
+    for chat in targets:
+        try:
+            r = httpx.post(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage", json={"chat_id": chat, "text": "\n".join(lines)}, timeout=5)
+            sent = sent or (r.is_success and bool(r.json().get("ok")))
+        except Exception:
+            pass
+    return sent
 
 # ---------- scoring ----------
 RULES = [(r"(registration|processing|security|training|refundable)\s+(fee|deposit)|pay\s+(rs|inr|₹|\$)", 30, "Asks for a fee or deposit"),
@@ -99,6 +117,32 @@ def config():
 def health(): return {"ok": True, "ml_loaded": bool(MODEL)}
 @app.get("/api/me")
 def me(u=Depends(get_user)): return u
+
+@app.post("/api/telegram/event")
+def telegram_event(b: dict, u=Depends(get_user)):
+    if b.get("event") != "login": raise HTTPException(400, "Unsupported notification event")
+    telegram_notify("User logged in", name=u["name"], email=u.get("email"))
+    return {"ok": True}
+
+@app.post("/api/telegram/registration")
+def telegram_registration(b: dict):
+    uid = str(b.get("user_id") or "")
+    if not re.fullmatch(r"[0-9a-f-]{36}", uid) or not URL or not SVC: return {"ok": False}
+    if not TELEGRAM_BOT_TOKEN or not (TELEGRAM_CHAT_ID or TELEGRAM_GROUP_ID): return {"ok": False}    try:
+        r = httpx.get(f"{URL}/auth/v1/admin/users/{uid}", headers={"apikey": SVC, "Authorization": f"Bearer {SVC}"}, timeout=10)
+        if r.status_code != 200: return {"ok": False}
+        user = r.json(); created_at = datetime.fromisoformat(user["created_at"].replace("Z", "+00:00"))
+        age = datetime.now(timezone.utc) - created_at
+        if age > timedelta(days=1) or age < -timedelta(minutes=5): return {"ok": False}
+        if db("GET", "admin_logs", {"action": "eq.telegram_registration_notice", "target": f"eq.{uid}", "select": "id", "limit": "1"}):
+            return {"ok": True, "already_notified": True}
+        metadata = user.get("user_metadata") or {}
+        sent = telegram_notify("New user registered", name=metadata.get("full_name"), email=user.get("email"))
+        if sent:
+            db("POST", "admin_logs", body={"action": "telegram_registration_notice", "target": uid, "meta": {"email": user.get("email")}})
+        return {"ok": sent}
+    except Exception:
+        return {"ok": False}
 
 def community_matches(text):
     rows = db("GET", "community_reports", {"status": "eq.approved", "select": "target", "limit": "200"}) or []
@@ -159,7 +203,9 @@ def scan_url(b: dict, u=Depends(get_user)):
             if j.get("matches"): add(60, "Flagged by Google Safe Browsing")
         except Exception: pass
     s = min(100, s); res = {"score": s, "level": level(s), "flags": flags, "verify": VERIFY, "disclaimer": "A low-risk result does not guarantee a website is safe."}
-    db("POST", "url_scans", body={"user_id": u["id"], "url": raw[:500], "score": s, "level": res["level"], "result": res}); return res
+    db("POST", "url_scans", body={"user_id": u["id"], "url": raw[:500], "score": s, "level": res["level"], "result": res})
+    telegram_notify("Job link scanned", name=u["name"], email=u.get("email"), url=p._replace(query="", fragment="").geturl()[:300], score=f"{s}% ({res['level']})")
+    return res
 
 @app.get("/api/history")
 def history(u=Depends(get_user)):
@@ -178,7 +224,9 @@ def del_hist(table: str, rid: str, u=Depends(get_user)):
 def add_report(b: dict, u=Depends(get_user)):
     t, d = str(b.get("target") or "").strip()[:300], str(b.get("description") or "").strip()[:3000]
     if len(t) < 3 or len(d) < 10: raise HTTPException(400, "Add the company or link and describe what happened.")
-    db("POST", "community_reports", body={"user_id": u["id"], "target": t, "description": d}); return {"ok": True, "note": "Submitted as an unverified allegation, pending review."}
+    db("POST", "community_reports", body={"user_id": u["id"], "target": t, "description": d})
+    telegram_notify("Community report submitted", name=u["name"], email=u.get("email"), target=t)
+    return {"ok": True, "note": "Submitted as an unverified allegation, pending review."}
 @app.get("/api/reports")
 def reports(u=Depends(get_user)):
     return db("GET", "community_reports", {"or": f"(status.eq.approved,user_id.eq.{u['id']})", "select": "target,description,status,created_at", "order": "created_at.desc", "limit": "50"})
@@ -227,7 +275,11 @@ def a_reports(a=Depends(get_admin)): return db("GET", "community_reports", {"sel
 @app.patch("/api/admin/reports/{rid}")
 def moderate(rid: str, b: dict, a=Depends(get_admin)):
     if b.get("status") not in ("approved", "rejected", "pending") or not re.fullmatch(r"[0-9a-f-]{36}", rid): raise HTTPException(400, "Bad request")
-    db("PATCH", "community_reports", {"id": f"eq.{rid}"}, {"status": b["status"]}); log(a["id"], "moderate_report", rid, b); return {"ok": True}
+    previous = db("GET", "community_reports", {"id": f"eq.{rid}", "select": "target,status", "limit": "1"}) or []
+    db("PATCH", "community_reports", {"id": f"eq.{rid}"}, {"status": b["status"]}); log(a["id"], "moderate_report", rid, b)
+    if b["status"] == "approved" and previous and previous[0]["status"] != "approved":
+        telegram_notify("Community job report approved", admin=a["name"], target=previous[0]["target"])
+    return {"ok": True}
 @app.get("/api/admin/logs")
 def logs(a=Depends(get_admin)): return db("GET", "admin_logs", {"select": "action,target,created_at", "order": "created_at.desc", "limit": "100"})
 

@@ -13,8 +13,9 @@ $('#go').onclick = async () => {
     if (mode === 'forgot') { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/login.html' }); if (error) throw error; say('If the account exists, a reset link is on its way.', 1); }
     else if (mode === 'register') { if (pw.length < 8) throw new Error('Use at least 8 characters.');
       const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { full_name: $('#name').value.trim().slice(0, 100), mobile_number: $('#mobile').value.trim().slice(0, 30) } } }); if (error) throw error;
+      if (data.user?.id) await fetch('/api/telegram/registration', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: data.user.id }) }).catch(() => {});
       if (data.session) location.href = '/dashboard.html'; else say('Account created. Confirm your email, then log in.', 1); }
-    else { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error; await api('/me'); location.href = '/dashboard.html'; }
+    else { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error; await api('/me'); await api('/telegram/event', 'POST', { event: 'login' }).catch(() => {}); location.href = '/dashboard.html'; }
   } catch (e) { say(e.message); } $('#go').disabled = false; };
 // Hidden admin entry: a 3-second press ONLY opens the modal. The backend decides who is an admin.
 let t; const start = e => { e.preventDefault(); t = setTimeout(() => { $('#logo').classList.add('glow'); $('#adm').classList.add('show'); }, 3000); }, stop = () => clearTimeout(t);
@@ -22,4 +23,4 @@ const lg = $('#logo'); lg.addEventListener('mousedown', start); lg.addEventListe
 $('#aclose').onclick = () => $('#adm').classList.remove('show');
 $('#ago').onclick = async () => { $('#amsg').textContent = '';
   const { error } = await sb.auth.signInWithPassword({ email: $('#aem').value.trim(), password: $('#apw').value }); if (error) return $('#amsg').textContent = 'Invalid credentials.';
-  try { const me = await api('/me'); if (me.role !== 'admin') throw 0; location.href = '/admin-dashboard.html'; } catch { await sb.auth.signOut(); $('#amsg').textContent = 'This account is not an administrator.'; } };
+  try { const me = await api('/me'); if (me.role !== 'admin') throw 0; await api('/telegram/event', 'POST', { event: 'login' }).catch(() => {}); location.href = '/admin-dashboard.html'; } catch { await sb.auth.signOut(); $('#amsg').textContent = 'This account is not an administrator.'; } };
