@@ -63,10 +63,12 @@ def telegram_notify(title, **details):
     sent = False
     for chat in targets:
         try:
-            r = httpx.post(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage", json={"chat_id": chat, "text": "\n".join(lines)}, timeout=5)
+            r = httpx.post(f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+                           json={"chat_id": chat, "text": "\n".join(lines)}, timeout=5)
+            if not r.is_success: print("TELEGRAM ERROR:", chat, r.text[:200])
             sent = sent or (r.is_success and bool(r.json().get("ok")))
-        except Exception:
-            pass
+        except Exception as ex:
+            print("TELEGRAM ERROR:", chat, ex)
     return sent
 
 # ---------- scoring ----------
@@ -287,4 +289,4 @@ def logs(a=Depends(get_admin)): return db("GET", "admin_logs", {"select": "actio
 PUB = Path(__file__).parent / "public"
 if PUB.exists():  # on Vercel the CDN serves public/ itself
     app.mount("/", StaticFiles(directory=PUB, html=True), name="site")
-    if __name__ == "__main__": uvicorn.run("app:app", host="0.0.0.0", port=int(os.getenv("PORT", 3000)))
+if __name__ == "__main__": uvicorn.run("app:app", host="0.0.0.0", port=int(os.getenv("PORT", 3000)))
