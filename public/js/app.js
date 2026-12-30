@@ -8,9 +8,12 @@ export async function api(path, method = 'GET', body) {
   const { data } = await sb.auth.getSession();
   const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session?.access_token || '') }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 || (r.status === 403 && /not active/.test(j.error || ''))) { await sb.auth.signOut(); location.href = '/login.html?msg=expired'; throw new Error(j.error); }
-  if (!r.ok) throw new Error(j.error || 'Something went wrong');
-  return j;
+  if (r.status === 401 || (r.status === 403 && /not active/.test(j.error || ''))) {
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k));
+  if (!location.pathname.endsWith('/login.html')) location.href = '/login.html?msg=expired';
+  throw new Error(j.error || 'Session expired');
+}
 }
 export async function needSession() { const { data } = await sb.auth.getSession(); if (!data.session) { location.href = '/login.html'; throw 0; } }
 export async function logout() { if (!confirm('Log out of JobShield AI?')) return; await sb.auth.signOut(); location.href = '/index.html'; }
